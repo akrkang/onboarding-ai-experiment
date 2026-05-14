@@ -1,0 +1,1249 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Duo Mobile Onboarding — AI Pod Experiment</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0b0b12;
+    --surface: #13131e;
+    --surface2: #1c1c2d;
+    --border: #2a2a3f;
+    --green: #00c48c;
+    --green-dim: rgba(0,196,140,0.1);
+    --blue: #4d9fff;
+    --blue-dim: rgba(77,159,255,0.1);
+    --amber: #f5a623;
+    --amber-dim: rgba(245,166,35,0.1);
+    --red: #ff5c6a;
+    --red-dim: rgba(255,92,106,0.1);
+    --text: #e2e2f0;
+    --text-muted: #6a6a90;
+    --text-dim: #9898b8;
+    --radius: 10px;
+    --radius-lg: 16px;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  html, body {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: #06060e;
+  }
+
+  body {
+    color: var(--text);
+    font-family: 'Plus Jakarta Sans', sans-serif;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* ── 16:9 stage ── */
+  .stage {
+    position: relative;
+    width: min(100vw, 177.78vh);
+    height: min(100vh, 56.25vw);
+    background: var(--bg);
+    overflow: hidden;
+    flex-shrink: 0;
+  }
+
+  /* ── Progress bar ── */
+  .progress {
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 2px;
+    background: var(--border);
+    z-index: 200;
+  }
+  .progress-fill {
+    height: 100%;
+    background: var(--green);
+    transition: width 0.35s ease;
+  }
+
+  /* ── Slides ── */
+  .deck { width: 100%; height: 100%; position: relative; }
+
+  .slide {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-start;
+    align-items: flex-start;
+    padding: 0;
+    opacity: 0;
+    transform: translateX(32px);
+    transition: opacity 0.35s ease, transform 0.35s ease;
+    pointer-events: none;
+  }
+  .slide.active { opacity: 1; transform: translateX(0); pointer-events: all; }
+  .slide.exit   { opacity: 0; transform: translateX(-32px); }
+
+  /* ── Chapter stepper ── */
+  .stepper {
+    width: 100%;
+    padding: 0 6%;
+    height: 64px;
+    display: flex;
+    align-items: center;
+    flex-shrink: 0;
+    gap: 0;
+  }
+  .ch-step {
+    display: flex;
+    align-items: center;
+    flex: 1;
+    position: relative;
+  }
+  .ch-step:last-child { flex: 0 0 auto; }
+  /* Variable connector lengths: W1 short, W2+W3 long */
+  .ch-step.w1 { flex: 0.75; }
+  .ch-step.w2 { flex: 1.6; }
+  .ch-step.w3 { flex: 1.6; }
+  .ch-node {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+  }
+  .ch-circle {
+    width: 28px; height: 28px;
+    border-radius: 50%;
+    border: 1.5px solid var(--border);
+    background: var(--surface);
+    color: var(--text-muted);
+    font-size: 11px; font-weight: 700;
+    display: flex; align-items: center; justify-content: center;
+    transition: all 0.3s ease;
+    flex-shrink: 0;
+  }
+  .ch-label {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+  }
+  .ch-title {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--text-muted);
+    white-space: nowrap;
+    transition: color 0.3s ease;
+  }
+  .ch-sub {
+    font-size: 10px;
+    color: var(--text-muted);
+    opacity: 0.6;
+    white-space: nowrap;
+  }
+  .ch-connector {
+    flex: 1;
+    height: 2px;
+    background: var(--border);
+    margin: 0 12px;
+    position: relative;
+    overflow: hidden;
+    border-radius: 2px;
+  }
+  .ch-connector-fill {
+    position: absolute;
+    left: 0; top: 0; bottom: 0;
+    background: var(--green);
+    width: 0%;
+    transition: width 0.4s ease;
+    opacity: 0.7;
+  }
+
+  /* Active + done chapter states — both stay green */
+  .ch-step.active .ch-circle,
+  .ch-step.done .ch-circle {
+    background: var(--green-dim);
+    border-color: var(--green);
+    color: var(--green);
+  }
+  .ch-step.active .ch-title { color: var(--green); }
+  .ch-step.done .ch-title { color: var(--green); opacity: 0.6; }
+
+  /* ── Slide content area ── */
+  .slide-content {
+    flex: 1;
+    width: 100%;
+    padding: 4% 6% 3%;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-start;
+    overflow: hidden;
+  }
+
+  /* ── Type ── */
+  .eyebrow {
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--green);
+    margin-bottom: 14px;
+  }
+  h1 {
+    font-size: clamp(32px, 4vw, 52px);
+    font-weight: 700;
+    letter-spacing: -0.025em;
+    line-height: 1.05;
+  }
+  h2 {
+    font-size: clamp(22px, 2.6vw, 36px);
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    line-height: 1.1;
+    margin-bottom: 20px;
+  }
+  .sub {
+    font-size: clamp(13px, 1.2vw, 15px);
+    color: var(--text-dim);
+    line-height: 1.65;
+    max-width: 600px;
+    margin-top: 14px;
+  }
+
+  /* ── Grid helpers ── */
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; width: 100%; max-width: 1100px; }
+  .grid-3 { display: grid; grid-template-columns: repeat(3,1fr); gap: 16px; width: 100%; max-width: 1100px; }
+  .grid-4 { display: grid; grid-template-columns: repeat(4,1fr); gap: 14px; width: 100%; max-width: 1100px; }
+
+  /* ── Card ── */
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    padding: 22px 22px;
+  }
+  .card.green-top { border-top: 2px solid var(--green); }
+  .card.red-top   { border-top: 2px solid var(--red); }
+  .card.amber-top { border-top: 2px solid var(--amber); }
+  .card.blue-top  { border-top: 2px solid var(--blue); }
+
+  .card-label {
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    margin-bottom: 10px;
+  }
+  .card-label.green { color: var(--green); }
+  .card-label.red   { color: var(--red); }
+  .card-label.amber { color: var(--amber); }
+  .card-label.blue  { color: var(--blue); }
+
+  /* ── Bullet list ── */
+  ul.clean {
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  ul.clean li {
+    font-size: 13px;
+    color: var(--text-dim);
+    padding-left: 16px;
+    position: relative;
+    line-height: 1.5;
+  }
+  ul.clean li::before { content: '–'; position: absolute; left: 0; color: var(--border); }
+  ul.clean.green li::before { content: '✓'; color: var(--green); font-size: 11px; }
+  ul.clean.red   li::before { content: '✗'; color: var(--red);   font-size: 11px; }
+  ul.clean.amber li::before { content: '◆'; color: var(--amber); font-size: 9px; top: 3px; }
+
+  /* ── Stat cards ── */
+  .stat {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    padding: 24px 22px;
+  }
+  .stat-num {
+    font-size: clamp(34px, 3.8vw, 52px);
+    font-weight: 800;
+    letter-spacing: -0.03em;
+    line-height: 1;
+    margin-bottom: 8px;
+  }
+  .stat-desc { font-size: 13px; color: var(--text-muted); line-height: 1.5; }
+
+  /* ── Timeline ── */
+  .tl { display: flex; flex-direction: column; gap: 0; width: 100%; max-width: 760px; }
+  .tl-row { display: grid; grid-template-columns: 64px 1fr; }
+  .tl-spine { display: flex; flex-direction: column; align-items: center; padding-top: 16px; }
+  .tl-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--green); flex-shrink: 0; }
+  .tl-line { width: 1px; flex: 1; background: var(--border); margin-top: 6px; min-height: 28px; }
+  .tl-row:last-child .tl-line { display: none; }
+  .tl-body { padding: 10px 0 22px 16px; }
+  .tl-week { font-size: 10px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--green); margin-bottom: 2px; }
+  .tl-title { font-size: 15px; font-weight: 600; color: var(--text); margin-bottom: 3px; }
+  .tl-text { font-size: 13px; color: var(--text-muted); line-height: 1.5; }
+
+  /* ── Insight strip ── */
+  .insight {
+    background: var(--green-dim);
+    border: 1px solid rgba(0,196,140,0.2);
+    border-radius: var(--radius);
+    padding: 13px 18px;
+    font-size: 13px;
+    color: var(--green);
+    line-height: 1.6;
+    width: 100%;
+    max-width: 1100px;
+    margin-top: 16px;
+  }
+
+  /* ── Takeaway grid ── */
+  .tk-num { font-size: 10px; font-weight: 700; letter-spacing: 0.1em; color: var(--green); margin-bottom: 8px; }
+  .tk-title { font-size: 14px; font-weight: 600; color: var(--text); margin-bottom: 6px; line-height: 1.35; }
+  .tk-body  { font-size: 12px; color: var(--text-muted); line-height: 1.55; }
+
+  /* ── Status pill ── */
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 12px;
+    border-radius: 100px;
+    font-size: 12px;
+    font-weight: 500;
+  }
+  .pill.green { background: var(--green-dim); border: 1px solid rgba(0,196,140,0.25); color: var(--green); }
+  .pill.muted { background: var(--surface); border: 1px solid var(--border); color: var(--text-muted); }
+
+  /* ── Title slide meta ── */
+  .meta-row { display: flex; gap: 28px; margin-top: 28px; flex-wrap: wrap; }
+  .meta-item .ml { font-size: 10px; text-transform: uppercase; letter-spacing: 0.1em; color: var(--text-muted); margin-bottom: 3px; }
+  .meta-item .mv { font-size: 14px; font-weight: 500; color: var(--text); }
+
+  /* ── Solution row ── */
+  .sol-row { display: flex; gap: 12px; align-items: center; width: 100%; max-width: 1100px; margin-top: 16px; }
+  .sol-card {
+    flex: 1;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 16px;
+  }
+  .sol-tag {
+    font-size: 9px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase;
+    padding: 3px 8px; border-radius: 100px; display: inline-block; margin-bottom: 8px;
+  }
+  .sol-tag.merged   { background: var(--blue-dim);  color: var(--blue); }
+  .sol-tag.removed  { background: var(--red-dim);   color: var(--red); }
+  .sol-tag.redesign { background: var(--green-dim); color: var(--green); }
+  .sol-title { font-size: 13px; font-weight: 600; color: var(--text); margin-bottom: 4px; }
+  .sol-desc  { font-size: 12px; color: var(--text-muted); }
+  .arr { color: var(--border); font-size: 16px; flex-shrink: 0; }
+
+  /* ── Flow diagram (old inline pill style) ── */
+  .flow-screen {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 7px 10px;
+    font-size: 11px;
+    font-weight: 500;
+    color: var(--text-dim);
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+  .flow-arrow { color: var(--text-muted); font-size: 14px; flex-shrink: 0; }
+
+  /* ── Phone mockup shell ── */
+  .phone-shell {
+    width: 170px;
+    height: 340px;
+    border-radius: 34px;
+    border: 7px solid #2a2a3f;
+    background: #000;
+    overflow: hidden;
+    box-shadow: 0 0 0 1px #1a1a2e, 0 24px 48px rgba(0,0,0,0.7);
+    flex-shrink: 0;
+    position: relative;
+  }
+
+  /* ── Small phone + screen sample ── */
+  .phone-shell-sm {
+    width: 90px;
+    height: 180px;
+    border-radius: 18px;
+    border: 5px solid #2a2a3f;
+    background: #fff;
+    overflow: hidden;
+    box-shadow: 0 0 0 1px #1a1a2e, 0 12px 24px rgba(0,0,0,0.5);
+    flex-shrink: 0;
+  }
+  .screen-sample {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 7px;
+    flex-shrink: 0;
+  }
+  .screen-label {
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+    text-align: center;
+  }
+
+  /* ── Numbered flow diagram ── */
+  .cflow-step {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    flex: 1;
+    position: relative;
+  }
+  .cflow-last { flex: 0 0 auto; }
+  .cflow-node {
+    width: 32px; height: 32px;
+    border-radius: 50%;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    color: var(--text-muted);
+    font-size: 11px; font-weight: 700;
+    display: flex; align-items: center; justify-content: center;
+    flex-shrink: 0; z-index: 1; position: relative;
+  }
+  .cflow-node.cflow-red   { background: var(--red-dim);   border-color: var(--red);   color: var(--red); }
+  .cflow-node.cflow-amber { background: var(--amber-dim); border-color: var(--amber); color: var(--amber); }
+  .cflow-line {
+    position: absolute;
+    top: 15px; left: 32px;
+    right: 0;
+    height: 1px;
+    background: var(--border);
+  }
+  .cflow-line-amber { background: var(--amber); opacity: 0.4; }
+  .cflow-line-hidden { display: none; }
+  .cflow-label {
+    margin-top: 10px;
+    font-size: 12px; font-weight: 500;
+    color: var(--text-dim);
+    line-height: 1.4;
+    padding-right: 8px;
+  }
+  .cflow-tag {
+    margin-top: 5px;
+    font-size: 10px; font-weight: 600;
+    padding: 2px 8px;
+    border-radius: 100px;
+    display: inline-block;
+  }
+  .cflow-tag-red   { background: var(--red-dim);   color: var(--red); }
+  .cflow-tag-amber { background: var(--amber-dim); color: var(--amber); }
+
+  /* ── Big number callout ── */
+  .big-callout {
+    display: flex; align-items: center; gap: 12px;
+    background: var(--green-dim);
+    border: 1px solid rgba(0,196,140,0.2);
+    border-radius: 100px;
+    padding: 12px 28px;
+    margin-top: 20px;
+  }
+  .big-callout .n { font-size: 36px; font-weight: 800; color: var(--green); letter-spacing: -0.03em; }
+  .big-callout .l { font-size: 15px; font-weight: 600; color: var(--text); }
+
+  /* ── Nav ── */
+  .nav {
+    position: absolute;
+    bottom: 20px; left: 50%;
+    transform: translateX(-50%);
+    display: flex; align-items: center; gap: 12px;
+    background: rgba(19,19,30,0.9);
+    border: 1px solid var(--border);
+    border-radius: 100px;
+    padding: 8px 16px;
+    backdrop-filter: blur(12px);
+    z-index: 100;
+  }
+  .nav button {
+    background: none; border: none; color: var(--text-muted); cursor: pointer;
+    font-size: 16px; padding: 3px 6px; border-radius: 5px; transition: color 0.2s, background 0.2s;
+  }
+  .nav button:hover { color: var(--text); background: var(--surface2); }
+  .nav-count { font-size: 11px; color: var(--text-muted); min-width: 36px; text-align: center; letter-spacing: 0.06em; }
+
+  /* ── Dots ── */
+  .dots {
+    display: flex; flex-direction: row; gap: 7px; align-items: center;
+  }
+  .dot {
+    width: 5px; height: 5px; border-radius: 50%;
+    background: var(--border); cursor: pointer; transition: background 0.2s, transform 0.2s;
+  }
+  .dot.active { background: var(--green); transform: scale(1.5); }
+</style>
+</head>
+<body>
+
+<div class="stage">
+
+<div class="deck" id="deck">
+
+  <!-- 1 · TITLE -->
+  <div class="slide active" data-index="0" style="justify-content: center; padding: 6%;">
+    <div class="eyebrow">Cisco · Duo Mobile · AI Pod</div>
+    <h1>Onboarding<br><span style="color:var(--green)">AI Experiment</span></h1>
+    <p class="sub">Can a small pod move faster — and build better — using AI?</p>
+    <div class="meta-row">
+      <div class="meta-item"><div class="ml">Team</div><div class="mv">Lei · John · Marshall · Angela</div></div>
+      <div class="meta-item"><div class="ml">Duration</div><div class="mv">4 weeks</div></div>
+    </div>
+  </div>
+
+  <!-- 2 · GOAL -->
+  <div class="slide" data-index="1" style="padding: 5% 6%;">
+    <h2>Goal</h2>
+    <p class="sub" style="max-width:1100px;">Identify specific friction points in the Duo Mobile onboarding experience and use AI tooling to accelerate discovery, design, and delivery — while maintaining quality and auditability.</p>
+    <div style="margin-top: 24px; display: grid; grid-template-columns: repeat(3,1fr); gap: 16px; width: 100%; max-width: 1100px;">
+      <div class="card blue-top">
+        <div class="card-label blue">Product</div>
+        <ul class="clean" style="margin-top:4px;">
+          <li>AI-assisted product discovery</li>
+          <li>Faster alpha → beta cycles</li>
+          <li>Synthesize customer feedback with AI</li>
+        </ul>
+      </div>
+      <div class="card green-top">
+        <div class="card-label green">Design</div>
+        <ul class="clean" style="margin-top:4px;">
+          <li>Increase design velocity with AI</li>
+          <li>Translate feedback into faster iterations</li>
+          <li>Tighten design → engineering handoff</li>
+        </ul>
+      </div>
+      <div class="card amber-top">
+        <div class="card-label amber">Engineering</div>
+        <ul class="clean" style="margin-top:4px;">
+          <li>Requirements → technical plan via AI</li>
+          <li>AI-assisted code review</li>
+          <li>Maintain test coverage at higher velocity</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <!-- 3 · HOW WE WORKED — W1 active -->
+  <div class="slide" data-index="2">
+    <div class="stepper">
+      <div class="ch-step w1">
+        <div class="ch-node">
+          <div class="ch-circle">W1</div>
+          <div class="ch-label"><div class="ch-title">Setup</div><div class="ch-sub">Tooling</div></div>
+        </div>
+        <div class="ch-connector"><div class="ch-connector-fill"></div></div>
+      </div>
+      <div class="ch-step w2">
+        <div class="ch-node">
+          <div class="ch-circle">W2</div>
+          <div class="ch-label"><div class="ch-title">Research & Design</div><div class="ch-sub">Discovery</div></div>
+        </div>
+        <div class="ch-connector"><div class="ch-connector-fill"></div></div>
+      </div>
+      <div class="ch-step w3">
+        <div class="ch-node">
+          <div class="ch-circle">W3</div>
+          <div class="ch-label"><div class="ch-title">Engineering</div><div class="ch-sub">Build</div></div>
+        </div>
+        <div class="ch-connector"><div class="ch-connector-fill"></div></div>
+      </div>
+      <div class="ch-step">
+        <div class="ch-node">
+          <div class="ch-circle">W4</div>
+          <div class="ch-label"><div class="ch-title">Results</div><div class="ch-sub">Retrospective</div></div>
+        </div>
+      </div>
+    </div>
+    <div class="slide-content" style="flex-direction: row; align-items: flex-start; gap: 40px;">
+
+      <!-- Left: title + description + bullets -->
+      <div style="flex: 0 0 360px; display: flex; flex-direction: column; padding-top: 4px; padding-left: 24px;">
+        <h2 style="white-space: nowrap;">Week 1 — Tooling setup</h2>
+        <div style="margin-top: 28px; display: flex; flex-direction: column; gap: 16px;">
+          <div style="display: flex; gap: 14px; align-items: flex-start;">
+            <div style="flex-shrink:0; width:28px; height:28px; border-radius:50%; background:var(--green-dim); border:1.5px solid var(--green); display:flex; align-items:center; justify-content:center; font-size:11px; font-weight:700; color:var(--green);">1</div>
+            <div style="padding-top:4px;">
+              <div style="font-size:13px; font-weight:600; color:var(--text); margin-bottom:3px;">Level-setting on AI</div>
+              <div style="font-size:12px; color:var(--text-muted); line-height:1.55;">Shared how each person was using AI in their work. Walkthroughs, demos, and figuring things out together as a team.</div>
+            </div>
+          </div>
+          <div style="display: flex; gap: 14px; align-items: flex-start;">
+            <div style="flex-shrink:0; width:28px; height:28px; border-radius:50%; background:var(--green-dim); border:1.5px solid var(--green); display:flex; align-items:center; justify-content:center; font-size:11px; font-weight:700; color:var(--green);">2</div>
+            <div style="padding-top:4px;">
+              <div style="font-size:13px; font-weight:600; color:var(--text); margin-bottom:3px;">Getting access & tools connected</div>
+              <div style="font-size:12px; color:var(--text-muted); line-height:1.55;">Git, Xcode, repos, MCPs — getting the full team set up and running before any real work could start.</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right: Laptop mockup with screenshot -->
+      <div style="flex: 1; display: flex; align-items: center; justify-content: center;">
+        <div style="position: relative; width: 420px;">
+          <!-- Laptop lid -->
+          <div style="background: #1e1e24; border-radius: 12px 12px 0 0; border: 6px solid #2e2e3a; border-bottom: none; padding: 10px; box-shadow: 0 -4px 24px rgba(0,0,0,0.4);">
+            <!-- Screen bezel top -->
+            <div style="background: #0a0a0f; border-radius: 6px; overflow: hidden; aspect-ratio: 16/10; position: relative;">
+              <img src="xcode-setup.png" alt="Xcode with app running in simulator" style="width: 100%; height: 100%; object-fit: cover; object-position: top left; display: block;" />
+            </div>
+          </div>
+          <!-- Laptop base -->
+          <div style="background: #232329; height: 14px; border-radius: 0 0 6px 6px; border: 6px solid #2e2e3a; border-top: 3px solid #3a3a46; position: relative;">
+            <!-- Notch -->
+            <div style="position: absolute; top: 0; left: 50%; transform: translateX(-50%); width: 60px; height: 6px; background: #1a1a20; border-radius: 0 0 6px 6px;"></div>
+          </div>
+          <!-- Shadow -->
+          <div style="height: 4px; background: linear-gradient(to bottom, rgba(0,0,0,0.3), transparent); border-radius: 0 0 4px 4px;"></div>
+        </div>
+      </div>
+
+    </div>
+
+    </div>
+  </div>
+
+  <!-- 4 · W2 INTRO — Xcode experiment — W2 active -->
+  <div class="slide" data-index="3">
+    <div class="stepper">
+      <div class="ch-step w1">
+        <div class="ch-node">
+          <div class="ch-circle">W1</div>
+          <div class="ch-label"><div class="ch-title">Setup</div><div class="ch-sub">Tooling</div></div>
+        </div>
+        <div class="ch-connector"><div class="ch-connector-fill"></div></div>
+      </div>
+      <div class="ch-step w2">
+        <div class="ch-node">
+          <div class="ch-circle">W2</div>
+          <div class="ch-label"><div class="ch-title">Research & Design</div><div class="ch-sub">Discovery</div></div>
+        </div>
+        <div class="ch-connector"><div class="ch-connector-fill"></div></div>
+      </div>
+      <div class="ch-step w3">
+        <div class="ch-node">
+          <div class="ch-circle">W3</div>
+          <div class="ch-label"><div class="ch-title">Engineering</div><div class="ch-sub">Build</div></div>
+        </div>
+        <div class="ch-connector"><div class="ch-connector-fill"></div></div>
+      </div>
+      <div class="ch-step">
+        <div class="ch-node">
+          <div class="ch-circle">W4</div>
+          <div class="ch-label"><div class="ch-title">Results</div><div class="ch-sub">Retrospective</div></div>
+        </div>
+      </div>
+    </div>
+    <div class="slide-content" style="flex-direction: row; align-items: flex-start; gap: 40px;">
+      <!-- Left: title + bullets -->
+      <div style="flex: 0 0 360px; display: flex; flex-direction: column; padding-top: 4px; padding-left: 24px;">
+        <h2 style="white-space: nowrap;">Week 2 — Research & Design</h2>
+        <div style="margin-top: 28px; display: flex; flex-direction: column; gap: 16px;">
+          <div style="display: flex; gap: 14px; align-items: flex-start;">
+            <div style="flex-shrink:0; width:28px; height:28px; border-radius:50%; background:var(--green-dim); border:1.5px solid var(--green); display:flex; align-items:center; justify-content:center; font-size:11px; font-weight:700; color:var(--green);">1</div>
+            <div style="padding-top:4px;">
+              <div style="font-size:13px; font-weight:600; color:var(--text); margin-bottom:3px;">Competitive research via Claude</div>
+              <div style="font-size:12px; color:var(--text-muted); line-height:1.55;">Used Claude to survey how other apps handle onboarding — surfacing patterns and informing design direction faster than a manual audit.</div>
+            </div>
+          </div>
+          <div style="display: flex; gap: 14px; align-items: flex-start;">
+            <div style="flex-shrink:0; width:28px; height:28px; border-radius:50%; background:var(--green-dim); border:1.5px solid var(--green); display:flex; align-items:center; justify-content:center; font-size:11px; font-weight:700; color:var(--green);">2</div>
+            <div style="padding-top:4px;">
+              <div style="font-size:13px; font-weight:600; color:var(--text); margin-bottom:3px;">Experimenting in Xcode</div>
+              <div style="font-size:12px; color:var(--text-muted); line-height:1.55;">Used Claude Code to generate SwiftUI screens directly in Xcode — seeing designs run as real code in the simulator for the first time.</div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <!-- Right: two phone mockups side by side -->
+      <div style="flex: 1; display: flex; align-items: center; justify-content: center; gap: 0;">
+        <img src="figma-screen-improve.png" style="height: 360px; width: auto; object-fit: contain; display: block;" />
+        <img src="figma-screen-see-how.png" style="height: 360px; width: auto; object-fit: contain; display: block; margin-left: -20px;" />
+      </div>
+    </div>
+  </div>
+
+  <!-- 5 · CURRENT STATE: DROP-OFF — W2 active -->
+  <div class="slide" data-index="4">
+    <div class="stepper">
+      <div class="ch-step w1">
+        <div class="ch-node">
+          <div class="ch-circle">W1</div>
+          <div class="ch-label"><div class="ch-title">Setup</div><div class="ch-sub">Tooling</div></div>
+        </div>
+        <div class="ch-connector"><div class="ch-connector-fill"></div></div>
+      </div>
+      <div class="ch-step w2">
+        <div class="ch-node">
+          <div class="ch-circle">W2</div>
+          <div class="ch-label"><div class="ch-title">Research & Design</div><div class="ch-sub">Discovery</div></div>
+        </div>
+        <div class="ch-connector"><div class="ch-connector-fill"></div></div>
+      </div>
+      <div class="ch-step w3">
+        <div class="ch-node">
+          <div class="ch-circle">W3</div>
+          <div class="ch-label"><div class="ch-title">Engineering</div><div class="ch-sub">Build</div></div>
+        </div>
+        <div class="ch-connector"><div class="ch-connector-fill"></div></div>
+      </div>
+      <div class="ch-step">
+        <div class="ch-node">
+          <div class="ch-circle">W4</div>
+          <div class="ch-label"><div class="ch-title">Results</div><div class="ch-sub">Retrospective</div></div>
+        </div>
+      </div>
+    </div>
+    <div class="slide-content">
+      <h2>Onboarding today</h2>
+      <p class="sub" style="max-width:1100px; margin-top: 10px;">Amplitude data showed users were dropping off well before completing setup.</p>
+      <div style="margin-top: 12px; display: flex; flex-direction: column; gap: 12px; width: 100%; max-width: 1100px;">
+
+        <!-- Flow diagram — top -->
+        <div style="display: flex; flex-direction: column; gap: 8px;">
+          <div style="font-size: 10px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--text-muted);">Current flow</div>
+          <div style="display: flex; align-items: flex-start; gap: 0; width: 100%;">
+            <div class="cflow-step">
+              <div class="cflow-node">1</div>
+              <div class="cflow-line"></div>
+              <div class="cflow-label">Create &amp; Name Account</div>
+            </div>
+            <div class="cflow-step">
+              <div class="cflow-node cflow-red">2</div>
+              <div class="cflow-line"></div>
+              <div class="cflow-label">Practice Push</div>
+              <div class="cflow-tag cflow-tag-red">↓ Drop-off</div>
+            </div>
+            <div class="cflow-step">
+              <div class="cflow-node">2a</div>
+              <div class="cflow-line"></div>
+              <div class="cflow-label">Backup Encouragement</div>
+            </div>
+            <div class="cflow-step cflow-last">
+              <div class="cflow-node">3</div>
+              <div class="cflow-line cflow-line-hidden"></div>
+              <div class="cflow-label">Settings Encouragement</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Bottom row: phone + stat side by side, centered -->
+        <div style="display: flex; align-items: center; justify-content: center; gap: 32px;">
+          <!-- Phone -->
+          <div style="display: flex; flex-direction: column; align-items: center; gap: 8px; flex-shrink: 0; margin-left: 100px;">
+            <div style="width:140px; height:280px; border-radius:28px; border:6px solid #2a2a3f; background:#000; overflow:hidden; box-shadow:0 0 0 1px #1a1a2e,0 16px 32px rgba(0,0,0,0.7);">
+              <img src="success.png" alt="Account Linked screen" style="width:100%;height:100%;object-fit:cover;border-radius:22px;" />
+            </div>
+            <div style="font-size: 10px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-muted);">Account Linked</div>
+          </div>
+          <!-- Arrow -->
+          <div style="display: flex; align-items: center; gap: 6px; flex-shrink: 0;">
+            <svg width="56" height="20" viewBox="0 0 56 20" fill="none">
+              <path d="M2 10 L46 10" stroke="#ff5c6a" stroke-width="1.5" stroke-dasharray="4 3" stroke-linecap="round"/>
+              <path d="M42 4 L50 10 L42 16" stroke="#ff5c6a" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+            </svg>
+            <div style="font-size: 10px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--red);">Skip</div>
+          </div>
+          <!-- Stat -->
+          <div style="display: flex; flex-direction: column; gap: 4px;">
+            <div style="font-size: clamp(36px,4vw,52px); font-weight: 800; color: var(--red); letter-spacing: -0.03em; line-height: 1;">~60%</div>
+            <div style="font-size: 13px; color: var(--text-muted); line-height: 1.6; max-width: 200px;">never attempt<br><strong style="color: var(--text); font-weight: 600;">Practice Push</strong></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 6 · CURRENT STATE: TAP COUNT — W2 active -->
+  <div class="slide" data-index="5">
+    <div class="stepper">
+      <div class="ch-step w1">
+        <div class="ch-node">
+          <div class="ch-circle">W1</div>
+          <div class="ch-label"><div class="ch-title">Setup</div><div class="ch-sub">Tooling</div></div>
+        </div>
+        <div class="ch-connector"><div class="ch-connector-fill"></div></div>
+      </div>
+      <div class="ch-step w2">
+        <div class="ch-node">
+          <div class="ch-circle">W2</div>
+          <div class="ch-label"><div class="ch-title">Research & Design</div><div class="ch-sub">Discovery</div></div>
+        </div>
+        <div class="ch-connector"><div class="ch-connector-fill"></div></div>
+      </div>
+      <div class="ch-step w3">
+        <div class="ch-node">
+          <div class="ch-circle">W3</div>
+          <div class="ch-label"><div class="ch-title">Engineering</div><div class="ch-sub">Build</div></div>
+        </div>
+        <div class="ch-connector"><div class="ch-connector-fill"></div></div>
+      </div>
+      <div class="ch-step">
+        <div class="ch-node">
+          <div class="ch-circle">W4</div>
+          <div class="ch-label"><div class="ch-title">Results</div><div class="ch-sub">Retrospective</div></div>
+        </div>
+      </div>
+    </div>
+    <div class="slide-content">
+      <h2>Onboarding today</h2>
+      <p class="sub" style="max-width:1100px;">Many screens are purely informational — no meaningful action, just taps to proceed.</p>
+      <div style="margin-top: 20px; display: grid; grid-template-columns: 1fr 1fr; gap: 20px; width: 100%; max-width: 1100px; align-items: start;">
+
+        <!-- Left: tap counts -->
+        <div style="display: flex; flex-direction: column; gap: 12px;">
+          <div style="font-size: 10px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--text-muted);">Taps to complete onboarding today</div>
+          <div style="display: flex; gap: 16px;">
+            <div class="card" style="flex: 1; border-top: 2px solid var(--amber);">
+              <div style="font-size: 10px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--amber); margin-bottom: 8px;">iOS</div>
+              <div style="font-size: clamp(36px,4vw,52px); font-weight: 800; color: var(--text); letter-spacing: -0.03em; line-height: 1;">~19</div>
+              <div style="font-size: 12px; color: var(--text-muted); margin-top: 6px;">taps</div>
+            </div>
+            <div class="card" style="flex: 1; border-top: 2px solid var(--amber);">
+              <div style="font-size: 10px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--amber); margin-bottom: 8px;">Android</div>
+              <div style="font-size: clamp(36px,4vw,52px); font-weight: 800; color: var(--text); letter-spacing: -0.03em; line-height: 1;">~26</div>
+              <div style="font-size: 12px; color: var(--text-muted); margin-top: 6px;">taps</div>
+            </div>
+          </div>
+          <div style="font-size: 13px; color: var(--text-muted); line-height: 1.6;">Many of those taps are spent on screens that display information and ask for nothing — the user just taps to move on.</div>
+        </div>
+
+        <!-- Right: phone screens -->
+        <div style="display: flex; flex-direction: column; gap: 12px;">
+          <div style="font-size: 10px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--text-muted);">Examples — informational screens with no meaningful action</div>
+          <div style="display: flex; gap: 10px; align-items: flex-start;">
+            <div class="screen-sample">
+              <div class="phone-shell-sm"><img src="screen-welcome.png" style="width:100%;height:100%;object-fit:cover;border-radius:18px;" /></div>
+              <div class="screen-label">Welcome</div>
+            </div>
+            <div class="screen-sample">
+              <div class="phone-shell-sm"><img src="screen-name-account.png" style="width:100%;height:100%;object-fit:cover;border-radius:18px;" /></div>
+              <div class="screen-label">Name Account</div>
+            </div>
+            <div class="screen-sample">
+              <div class="phone-shell-sm"><img src="screen-almost-there.png" style="width:100%;height:100%;object-fit:cover;border-radius:18px;" /></div>
+              <div class="screen-label">Almost There</div>
+            </div>
+            <div class="screen-sample">
+              <div class="phone-shell-sm"><img src="screen-enrollment-success.png" style="width:100%;height:100%;object-fit:cover;border-radius:18px;" /></div>
+              <div class="screen-label">Enrollment Success</div>
+            </div>
+            <div class="screen-sample">
+              <div class="phone-shell-sm"><img src="screen-complete.png" style="width:100%;height:100%;object-fit:cover;border-radius:18px;" /></div>
+              <div class="screen-label">Complete</div>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+  <!-- 7 · SOLUTION — W3 active -->
+  <div class="slide" data-index="6">
+    <div class="stepper">
+      <div class="ch-step w1">
+        <div class="ch-node">
+          <div class="ch-circle">W1</div>
+          <div class="ch-label"><div class="ch-title">Setup</div><div class="ch-sub">Tooling</div></div>
+        </div>
+        <div class="ch-connector"><div class="ch-connector-fill"></div></div>
+      </div>
+      <div class="ch-step w2">
+        <div class="ch-node">
+          <div class="ch-circle">W2</div>
+          <div class="ch-label"><div class="ch-title">Research & Design</div><div class="ch-sub">Discovery</div></div>
+        </div>
+        <div class="ch-connector"><div class="ch-connector-fill"></div></div>
+      </div>
+      <div class="ch-step w3">
+        <div class="ch-node">
+          <div class="ch-circle">W3</div>
+          <div class="ch-label"><div class="ch-title">Engineering</div><div class="ch-sub">Build</div></div>
+        </div>
+        <div class="ch-connector"><div class="ch-connector-fill"></div></div>
+      </div>
+      <div class="ch-step">
+        <div class="ch-node">
+          <div class="ch-circle">W4</div>
+          <div class="ch-label"><div class="ch-title">Results</div><div class="ch-sub">Retrospective</div></div>
+        </div>
+      </div>
+    </div>
+    <div class="slide-content">
+      <h2>What we redesigned</h2>
+      <p class="sub" style="max-width:1100px; margin-bottom: 20px;">Surface permissions earlier, make Practice Push optional, and cut screens that added steps without adding value.</p>
+
+      <!-- Current flow -->
+      <div style="width: 100%; max-width: 1100px; margin-bottom: 14px;">
+        <div style="font-size: 10px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--text-muted); margin-bottom: 10px;">Current flow</div>
+        <div style="display: flex; align-items: flex-start; gap: 0; width: 100%;">
+          <div class="cflow-step">
+            <div class="cflow-node">1</div>
+            <div class="cflow-line"></div>
+            <div class="cflow-label">Create &amp; Name Account</div>
+          </div>
+          <div class="cflow-step">
+            <div class="cflow-node cflow-amber">2</div>
+            <div class="cflow-line"></div>
+            <div class="cflow-label">Practice Push</div>
+            <div class="cflow-tag cflow-tag-amber">↓ Moved to end</div>
+          </div>
+          <div class="cflow-step">
+            <div class="cflow-node">2a</div>
+            <div class="cflow-line"></div>
+            <div class="cflow-label">Backup Encouragement</div>
+          </div>
+          <div class="cflow-step cflow-last">
+            <div class="cflow-node cflow-amber">3</div>
+            <div class="cflow-line cflow-line-hidden"></div>
+            <div class="cflow-label">Settings Encouragement</div>
+            <div class="cflow-tag cflow-tag-amber">↑ Moved forward</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Arrow between flows -->
+      <div style="width: 100%; max-width: 1100px; display: flex; align-items: center; gap: 10px; margin-bottom: 14px;">
+        <div style="flex: 1; height: 1px; background: var(--border);"></div>
+        <div style="font-size: 11px; font-weight: 600; color: var(--green); white-space: nowrap; background: var(--green-dim); border: 1px solid rgba(0,196,140,0.2); border-radius: 100px; padding: 4px 14px;">Request notification permission before Practice Push</div>
+        <div style="flex: 1; height: 1px; background: var(--border);"></div>
+      </div>
+
+      <!-- New flow -->
+      <div style="width: 100%; max-width: 1100px;">
+        <div style="font-size: 10px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--green); margin-bottom: 10px;">New flow</div>
+        <div style="display: flex; align-items: flex-start; gap: 0; width: 100%;">
+          <div class="cflow-step">
+            <div class="cflow-node" style="background:var(--green-dim);border-color:var(--green);color:var(--green);">1</div>
+            <div class="cflow-line" style="background:var(--green);opacity:0.3;"></div>
+            <div class="cflow-label" style="color:var(--text);">Create &amp; Name Account</div>
+          </div>
+          <div class="cflow-step">
+            <div class="cflow-node" style="background:var(--green-dim);border-color:var(--green);color:var(--green);">2</div>
+            <div class="cflow-line" style="background:var(--green);opacity:0.3;"></div>
+            <div class="cflow-label" style="color:var(--text);">Settings Encouragement</div>
+          </div>
+          <div class="cflow-step">
+            <div class="cflow-node" style="background:var(--green-dim);border-color:var(--green);color:var(--green);">2a</div>
+            <div class="cflow-line" style="background:var(--green);opacity:0.3;"></div>
+            <div class="cflow-label" style="color:var(--text);">Backup Encouragement</div>
+          </div>
+          <div class="cflow-step cflow-last">
+            <div class="cflow-node" style="background:var(--green-dim);border-color:var(--green);color:var(--green);">3</div>
+            <div class="cflow-line cflow-line-hidden"></div>
+            <div class="cflow-label" style="color:var(--text);">Practice Push</div>
+            <div class="cflow-tag" style="background:var(--green-dim);color:var(--green);">Skippable</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="big-callout" style="margin-top: 18px; align-self: flex-start;">
+        <span class="n">7</span>
+        <span class="l">fewer mandatory steps</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- 8 · WORKED / DIDN'T — W4 active -->
+  <div class="slide" data-index="7">
+    <div class="stepper">
+      <div class="ch-step w1">
+        <div class="ch-node">
+          <div class="ch-circle">W1</div>
+          <div class="ch-label"><div class="ch-title">Setup</div><div class="ch-sub">Tooling</div></div>
+        </div>
+        <div class="ch-connector"><div class="ch-connector-fill"></div></div>
+      </div>
+      <div class="ch-step w2">
+        <div class="ch-node">
+          <div class="ch-circle">W2</div>
+          <div class="ch-label"><div class="ch-title">Research & Design</div><div class="ch-sub">Discovery</div></div>
+        </div>
+        <div class="ch-connector"><div class="ch-connector-fill"></div></div>
+      </div>
+      <div class="ch-step w3">
+        <div class="ch-node">
+          <div class="ch-circle">W3</div>
+          <div class="ch-label"><div class="ch-title">Engineering</div><div class="ch-sub">Build</div></div>
+        </div>
+        <div class="ch-connector"><div class="ch-connector-fill"></div></div>
+      </div>
+      <div class="ch-step">
+        <div class="ch-node">
+          <div class="ch-circle">W4</div>
+          <div class="ch-label"><div class="ch-title">Results</div><div class="ch-sub">Retrospective</div></div>
+        </div>
+      </div>
+    </div>
+    <div class="slide-content">
+      <h2>What worked · What didn't</h2>
+      <p class="sub" style="max-width:1100px;">Honest assessment from the team retrospective.</p>
+      <div class="grid-2" style="margin-top: 24px;">
+        <div class="card green-top">
+          <div class="card-label green">Worked</div>
+          <ul class="clean green">
+            <li>Idea → live demo velocity was genuinely fast</li>
+            <li>Small pod format — fun, embraced uncertainty, no heavy process</li>
+            <li>Amplitude + Claude for surfacing what to fix and why</li>
+            <li>~80% of Claude-generated Jira tasks were directly usable</li>
+            <li>Everyone could access data and designs, not just their lane</li>
+            <li>Connecting Claude to the codebase enabled real flow understanding</li>
+          </ul>
+        </div>
+        <div class="card red-top">
+          <div class="card-label red">Didn't work</div>
+          <ul class="clean red">
+            <li>Polish gap — AI generates, it doesn't edit for simplicity</li>
+            <li>Designer-generated code wasn't used by devs (too noisy, no codebase context)</li>
+            <li>Handoff and alignment still require human time</li>
+            <li>No single decision-maker slowed forward progress</li>
+            <li>AI code needs a human pass — not production-ready out of the box</li>
+            <li>Sometimes Figma iteration was just faster than prompting</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 9 · DO AGAIN / CHANGE — W4 active -->
+  <div class="slide" data-index="8">
+    <div class="stepper">
+      <div class="ch-step w1">
+        <div class="ch-node">
+          <div class="ch-circle">W1</div>
+          <div class="ch-label"><div class="ch-title">Setup</div><div class="ch-sub">Tooling</div></div>
+        </div>
+        <div class="ch-connector"><div class="ch-connector-fill"></div></div>
+      </div>
+      <div class="ch-step w2">
+        <div class="ch-node">
+          <div class="ch-circle">W2</div>
+          <div class="ch-label"><div class="ch-title">Research & Design</div><div class="ch-sub">Discovery</div></div>
+        </div>
+        <div class="ch-connector"><div class="ch-connector-fill"></div></div>
+      </div>
+      <div class="ch-step w3">
+        <div class="ch-node">
+          <div class="ch-circle">W3</div>
+          <div class="ch-label"><div class="ch-title">Engineering</div><div class="ch-sub">Build</div></div>
+        </div>
+        <div class="ch-connector"><div class="ch-connector-fill"></div></div>
+      </div>
+      <div class="ch-step">
+        <div class="ch-node">
+          <div class="ch-circle">W4</div>
+          <div class="ch-label"><div class="ch-title">Results</div><div class="ch-sub">Retrospective</div></div>
+        </div>
+      </div>
+    </div>
+    <div class="slide-content">
+      <h2>Do again · Change next time</h2>
+      <p class="sub" style="max-width:1100px;">What made this format worth repeating, and what we'd set up differently from day 1.</p>
+      <div class="grid-2" style="margin-top: 24px;">
+        <div class="card green-top">
+          <div class="card-label green">Do again</div>
+          <ul class="clean green">
+            <li>Small cross-functional pod (PM + Eng + Design together)</li>
+            <li>AI for discovery and data — Amplitude + Claude is powerful</li>
+            <li>AI for brainstorming and spec writing</li>
+            <li>Fast and loose early, structure later</li>
+            <li>End-to-end demo in the real app</li>
+            <li>Connect Claude to the codebase from day 1</li>
+          </ul>
+        </div>
+        <div class="card amber-top">
+          <div class="card-label amber">Change</div>
+          <ul class="clean amber">
+            <li>Define a single decision-maker on day 1</li>
+            <li>Keep design handoffs code-free — simpler is better for devs</li>
+            <li>Document the process during the experiment, not after</li>
+            <li>Set expectations: AI code = first draft, not final</li>
+            <li>Build in lightweight weekly syncs</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 10 · TAKEAWAYS — W4 active -->
+  <div class="slide" data-index="9">
+    <div class="stepper">
+      <div class="ch-step w1">
+        <div class="ch-node">
+          <div class="ch-circle">W1</div>
+          <div class="ch-label"><div class="ch-title">Setup</div><div class="ch-sub">Tooling</div></div>
+        </div>
+        <div class="ch-connector"><div class="ch-connector-fill"></div></div>
+      </div>
+      <div class="ch-step w2">
+        <div class="ch-node">
+          <div class="ch-circle">W2</div>
+          <div class="ch-label"><div class="ch-title">Research & Design</div><div class="ch-sub">Discovery</div></div>
+        </div>
+        <div class="ch-connector"><div class="ch-connector-fill"></div></div>
+      </div>
+      <div class="ch-step w3">
+        <div class="ch-node">
+          <div class="ch-circle">W3</div>
+          <div class="ch-label"><div class="ch-title">Engineering</div><div class="ch-sub">Build</div></div>
+        </div>
+        <div class="ch-connector"><div class="ch-connector-fill"></div></div>
+      </div>
+      <div class="ch-step">
+        <div class="ch-node">
+          <div class="ch-circle">W4</div>
+          <div class="ch-label"><div class="ch-title">Results</div><div class="ch-sub">Retrospective</div></div>
+        </div>
+      </div>
+    </div>
+    <div class="slide-content">
+      <h2>Key takeaways</h2>
+      <p class="sub" style="max-width:1100px;">What the mobile team should know if they want to run something similar.</p>
+      <div class="grid-3" style="margin-top: 24px;">
+        <div class="card">
+          <div class="tk-num">01</div>
+          <div class="tk-title">Team multiplier, not individual tool</div>
+          <div class="tk-body">The biggest gains came when the whole pod prompted together — not in isolation.</div>
+        </div>
+        <div class="card">
+          <div class="tk-num">02</div>
+          <div class="tk-title">Anyone can access data & designs</div>
+          <div class="tk-body">Non-engineers queried Amplitude. Non-designers explored UI. Everyone drafted specs. That's new.</div>
+        </div>
+        <div class="card">
+          <div class="tk-num">03</div>
+          <div class="tk-title">Last 20% still needs humans</div>
+          <div class="tk-body">Polish, decision authority, and code adaptation require judgment. Plan for it.</div>
+        </div>
+        <div class="card">
+          <div class="tk-num">04</div>
+          <div class="tk-title">Simpler handoffs beat AI-bundled ones</div>
+          <div class="tk-body">Devs preferred clean Figma designs over ones with AI-generated code attached.</div>
+        </div>
+        <div class="card">
+          <div class="tk-num">05</div>
+          <div class="tk-title">This format is repeatable</div>
+          <div class="tk-body">4 weeks · focused scope · right tools = idea to merged code. The pod model works.</div>
+        </div>
+        <div class="card" style="background: var(--green-dim); border-color: rgba(0,196,140,0.2);">
+          <div class="tk-num" style="color:var(--green)">Status</div>
+          <div class="tk-title" style="color:var(--green)">7 fewer mandatory steps</div>
+          <div class="tk-body" style="color: rgba(0,196,140,0.65);">Code merged. Ready for A/B test, review, or ship.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<!-- Nav -->
+<div class="nav">
+  <button onclick="go(-1)">←</button>
+  <div class="dots" id="dots"></div>
+  <button onclick="go(1)">→</button>
+</div>
+
+</div><!-- /stage -->
+
+<script>
+  const slides = [...document.querySelectorAll('.slide')];
+  const n = slides.length;
+  let cur = 0;
+
+  const dotsEl = document.getElementById('dots');
+  slides.forEach((_,i) => {
+    const d = document.createElement('div');
+    d.className = 'dot' + (i===0?' active':'');
+    d.onclick = () => goTo(i);
+    dotsEl.appendChild(d);
+  });
+
+  // Slides: 0=Title, 1=Goal, 2=W1, 3=W2a, 4=W2b, 5=W2c, 6=W3, 7=W4a, 8=W4b, 9=W4c
+  const weekSlides = {
+    0: [2],       // W1
+    1: [3,4,5],   // W2
+    2: [6],       // W3
+    3: [7,8,9],   // W4
+  };
+
+  // Connector fill % for the line AFTER week wi, at slide cur
+  // Fill starts at 33% when first W2 slide hit, 66% second, 100% third
+  // For single-slide weeks (W1, W3): fill goes 0→100 as soon as you enter the next week
+  const connectorFillMap = {
+    // connector after W1 (wi=0): fills as you move through W2 slides
+    0: { 2:0, 3:33, 4:66, 5:100, 6:100, 7:100, 8:100, 9:100 },
+    // connector after W2 (wi=1): fills as you move through W3 slides
+    1: { 2:0, 3:0, 4:0, 5:0, 6:100, 7:100, 8:100, 9:100 },
+    // connector after W3 (wi=2): fills as you move through W4 slides
+    2: { 2:0, 3:0, 4:0, 5:0, 6:0, 7:33, 8:66, 9:100 },
+  };
+
+  function getConnectorFill(wi, slideIdx) {
+    const map = connectorFillMap[wi];
+    if (!map) return 0;
+    return map[slideIdx] ?? 0;
+  }
+
+  function render() {
+    slides.forEach((s,i) => s.classList.toggle('active', i===cur));
+    document.querySelectorAll('.dot').forEach((d,i) => d.classList.toggle('active', i===cur));
+    updateSteppers();
+  }
+
+  // weekSlides keys are 0=W1,1=W2,2=W3,3=W4; wi on the step matches this order
+  function getWeekState(wi) {
+    // Returns 'done', 'active', or '' based on current slide
+    const wSlides = weekSlides[wi];
+    if (!wSlides) return '';
+    const firstOfWeek = wSlides[0];
+    const lastOfWeek = wSlides[wSlides.length - 1];
+    if (cur > lastOfWeek) return 'done';
+    if (cur >= firstOfWeek) return 'active';
+    return '';
+  }
+
+  function updateSteppers() {
+    document.querySelectorAll('.stepper').forEach(stepper => {
+      const steps = stepper.querySelectorAll('.ch-step');
+      steps.forEach((step, wi) => {
+        // Update active/done classes
+        const state = getWeekState(wi);
+        step.classList.remove('active', 'done');
+        if (state) step.classList.add(state);
+        // Update connector fill
+        const fill = step.querySelector('.ch-connector-fill');
+        if (!fill) return;
+        fill.style.width = getConnectorFill(wi, cur) + '%';
+      });
+    });
+  }
+
+  function go(d) { const nx = cur+d; if(nx>=0 && nx<n){ cur=nx; render(); } }
+  function goTo(i) { cur=i; render(); }
+
+  document.addEventListener('keydown', e => {
+    if(['ArrowRight','ArrowDown',' '].includes(e.key)){ e.preventDefault(); go(1); }
+    if(['ArrowLeft','ArrowUp'].includes(e.key)){ e.preventDefault(); go(-1); }
+  });
+
+  render();
+</script>
+</body>
+</html>
